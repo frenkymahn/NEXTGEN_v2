@@ -504,10 +504,10 @@ static inline void iptunnel_xmit_stats(struct net_device *dev, int pkt_len)
 	}
 
 	if (pkt_len < 0) {
-		DEV_STATS_INC(dev, tx_errors);
-		DEV_STATS_INC(dev, tx_aborted_errors);
+		dev->stats.tx_errors++;
+		dev->stats.tx_aborted_errors++;
 	} else {
-		DEV_STATS_INC(dev, tx_dropped);
+		dev->stats.tx_dropped++;
 	}
 }
 
