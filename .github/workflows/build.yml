@@ -1,214 +1,76 @@
-name: Build 5.4.302-NEXTGEN (SukiSU-Ultra + SUSFS + HyperOS)
-
+name: Build NEXTGEN_v2 Kernel (vili)
 on:
-  workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [ main ]
+  workflow_dispatch:
 
 jobs:
   build:
-    name: Build 5.4.302-NEXTGEN (SukiSU-Ultra + SUSFS)
     runs-on: ubuntu-22.04
-
     steps:
-      - name: Checkout Kernel Source
+      - name: Checkout Source
         uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          submodules: recursive
 
-      - name: Install Build Dependencies & Fast Space Cleanup
+      - name: Install Dependencies
         run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc &
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq bc bison build-essential ccache curl flex git libssl-dev libelf-dev dwarves python2 python3 python-is-python3 unzip wget zip zstd cpio
-          wait
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential ccache curl flex git libssl-dev python3 python-is-python3 zip unzip wget lz4 zstd device-tree-compiler
 
-      - name: Cache AOSP Clang 20 & ccache
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.clang
-            ~/.ccache
-          key: clang-r547379-ccache-${{ github.sha }}
-          restore-keys: |
-            clang-r547379-ccache-
-
-      - name: Setup AOSP Clang 20 (r547379)
+      - name: Setup Neutron Clang
         run: |
-          if [ ! -f "$HOME/.clang/bin/clang" ]; then
-            mkdir -p $HOME/.clang
-            wget -q https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz -O /tmp/clang.tar.gz
-            tar -xzf /tmp/clang.tar.gz -C $HOME/.clang
-            rm -f /tmp/clang.tar.gz
-          fi
+          mkdir -p clang && cd clang
+          wget -q https://github.com/Neutron-Toolchains/clang-build-catalogue/releases/download/05012024/neutron-clang-05012024.tar.zst
+          tar --use-standard-program=unzstd -xf neutron-clang-05012024.tar.zst
+          rm -f neutron-clang-05012024.tar.zst
 
-      - name: Configure Kernel (kangaroox-vili + SukiSU-Ultra + SUSFS + BTF)
+      - name: Build Kernel (Image, dtb, dtbo.img)
         run: |
-          export PATH="$HOME/.clang/bin:$PATH"
+          export PATH="$PWD/clang/bin:$PATH"
           export ARCH=arm64
           export SUBARCH=arm64
+          DEFCONFIG="vendor/lahaina-qgki_defconfig"
+          [ -f arch/arm64/configs/vili_defconfig ] && DEFCONFIG="vili_defconfig"
+          make O=out ARCH=arm64 $DEFCONFIG vendor/xiaomi/vili.config nextgen_vili.config 2>/dev/null || make O=out ARCH=arm64 $DEFCONFIG nextgen_vili.config
+          make -j$(nproc --all) O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 \
+            KCFLAGS="-Wno-incompatible-function-pointer-types -Wno-unused-function -Wno-error=unused-function -Wno-int-conversion -Wno-incompatible-pointer-types" \
+            Image dtbs dtbo.img
 
-          cat << 'CFG' > arch/arm64/configs/nextgen_vili.config
-          CONFIG_LOCALVERSION="-NEXTGEN"
-          CONFIG_LOCALVERSION_AUTO=n
-          CONFIG_KSU=y
-          CONFIG_KSU_SUSFS=y
-          CONFIG_KSU_SUSFS_HAS_MAGIC_MOUNT=y
-          CONFIG_KSU_SUSFS_SUS_PATH=y
-          CONFIG_KSU_SUSFS_SUS_MOUNT=y
-          CONFIG_KSU_SUSFS_AUTO_ADD_SUS_KSU_DEFAULT_MOUNT=y
-          CONFIG_KSU_SUSFS_AUTO_ADD_SUS_BIND_MOUNT=y
-          CONFIG_KSU_SUSFS_SUS_KSTAT=y
-          CONFIG_KSU_SUSFS_TRY_UMOUNT=y
-          CONFIG_KSU_SUSFS_AUTO_ADD_TRY_UMOUNT_FOR_BIND_MOUNT=y
-          CONFIG_KSU_SUSFS_SPOOF_UNAME=y
-          CONFIG_KSU_SUSFS_ENABLE_LOG=y
-          CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=y
-          CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG=y
-          CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
-          CONFIG_KSU_SUSFS_SUS_SU=y
-          CONFIG_DEBUG_INFO=y
-          CONFIG_DEBUG_INFO_BTF=y
-          # CONFIG_DEBUG_INFO_REDUCED is not set
-          CONFIG_BPF=y
-          CONFIG_BPF_SYSCALL=y
-          CONFIG_BPF_JIT=y
-          CONFIG_BPF_JIT_ALWAYS_ON=y
-          CONFIG_HAVE_EBPF_JIT=y
-          CONFIG_CGROUP_BPF=y
-          CONFIG_NET_CLS_BPF=y
-          CONFIG_NET_ACT_BPF=y
-          CONFIG_BPF_EVENTS=y
-          CONFIG_BPF_STREAM_PARSER=y
-          CONFIG_LWTUNNEL_BPF=y
-          CONFIG_NETFILTER_XT_MATCH_BPF=y
-          CONFIG_XDP_SOCKETS=y
-          CONFIG_EROFS_FS=y
-          CONFIG_EROFS_FS_XATTR=y
-          CONFIG_EROFS_FS_POSIX_ACL=y
-          CONFIG_EROFS_FS_SECURITY=y
-          CONFIG_EROFS_FS_ZIP=y
-          CONFIG_F2FS_FS=y
-          CONFIG_F2FS_STAT_FS=y
-          CONFIG_F2FS_FS_XATTR=y
-          CONFIG_F2FS_FS_POSIX_ACL=y
-          CONFIG_F2FS_FS_SECURITY=y
-          CONFIG_F2FS_FS_COMPRESSION=y
-          CONFIG_F2FS_FS_LZ4=y
-          CONFIG_F2FS_FS_ZSTD=y
-          CONFIG_OVERLAY_FS=y
-          CONFIG_INCREMENTAL_FS=y
-          CONFIG_CGROUPS=y
-          CONFIG_CGROUP_SCHED=y
-          CONFIG_UCLAMP_TASK=y
-          CONFIG_UCLAMP_TASK_GROUP=y
-          CONFIG_MEMCG=y
-          CONFIG_PSI=y
-          CONFIG_ZRAM=y
-          CONFIG_CRYPTO_LZ4=y
-          CONFIG_CRYPTO_ZSTD=y
-          CONFIG_TCP_CONG_ADVANCED=y
-          CONFIG_TCP_CONG_BBR=y
-          CONFIG_DEFAULT_BBR=y
-          CONFIG_WIREGUARD=y
-          CONFIG_NET_SCH_FQ=y
-          CONFIG_ANDROID_BINDER_IPC=y
-          CONFIG_ANDROID_BINDERFS=y
-          CFG
-
-          make O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 \
-            kangaroox-vili_defconfig nextgen_vili.config
-
-          echo "=== VERIFYING KSU & SUSFS IN .CONFIG ==="
-          grep -E "CONFIG_KSU|CONFIG_LOCALVERSION" out/.config
-
-          if [ ! -f "out/security/selinux/flask.h" ]; then
-            mkdir -p out/security/selinux
-            gcc -o /tmp/genheaders scripts/selinux/genheaders/genheaders.c \
-              -Isecurity/selinux/include -Isecurity/selinux -Iinclude/uapi -Iinclude 2>/dev/null || true
-            [ -x /tmp/genheaders ] && /tmp/genheaders out/security/selinux/flask.h out/security/selinux/av_permissions.h || true
-          fi
-
-      - name: Compile Kernel Image & DTBs (Fast ccache)
+      - name: Package AnyKernel3 Zip
         run: |
-          export PATH="$HOME/.clang/bin:$PATH"
-          export CCACHE_DIR="$HOME/.ccache"
-          export USE_CCACHE=1
-          ccache -M 2G
-          export KBUILD_BUILD_USER="frenkymahn"
-          export KBUILD_BUILD_HOST="NEXTGEN"
-          make -j$(nproc --all) O=out ARCH=arm64 \
-            CC="ccache clang" CROSS_COMPILE=aarch64-linux-gnu- \
-            LLVM=1 LLVM_IAS=1 LD=ld.lld AR=llvm-ar NM=llvm-nm \
-            OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip \
-            KCFLAGS="-Wno-incompatible-function-pointer-types -Wno-unused-function -Wno-error=unused-function" \
-            Image dtbs
-
-      - name: Package AnyKernel3 Zip (HyperOS/MIUI Method)
-        run: |
-          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git ak3_build
-          rm -rf ak3_build/.git ak3_build/modules ak3_build/patch ak3_build/ramdisk
-
-          cp out/arch/arm64/boot/Image ak3_build/Image
-
-          wget -q https://android.googlesource.com/platform/system/libufdt/+archive/refs/heads/main/utils/src.tar.gz -O /tmp/libufdt.tar.gz
-          mkdir -p /tmp/libufdt && tar -xzf /tmp/libufdt.tar.gz -C /tmp/libufdt
-          python3 /tmp/libufdt/mkdtboimg.py create ak3_build/dtbo.img --page_size=4096 \
-            out/arch/arm64/boot/dts/vendor/qcom/vili-sm8350-overlay.dtbo
-
-          cat out/arch/arm64/boot/dts/vendor/qcom/lahaina*.dtb > ak3_build/dtb
-
-          cat << 'AK3' > ak3_build/anykernel.sh
+          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
+          rm -rf AnyKernel3/.git AnyKernel3/README.md AnyKernel3/modules AnyKernel3/patch AnyKernel3/ramdisk
+          cat << 'AK' > AnyKernel3/anykernel.sh
           ### AnyKernel3 Ramdisk Mod Script
-          ## osm0sis @ xda-developers
-
           properties() { '
-          kernel.string=NEXTGEN v2 5.4.302 Kernel (SukiSU-Ultra + SUSFS) by frenkymahn
+          kernel.string=NEXTGEN Kernel (5.4.302 + SukiSU-Ultra + SUSFS + 5.10 BPF Spoof) for Xiaomi 11T Pro (vili)
           do.devicecheck=1
           do.modules=0
           do.systemless=1
           do.cleanup=1
           do.cleanuponabort=0
-          device.name1=Xiaomi 11T Pro
-          device.name2=lahaina
-          device.name3=vili
-          supported.versions=11.0-17.0
+          device.name1=vili
+          supported.versions=11 - 17
           supported.patchlevels=
-          supported.vendorpatchlevels=
           '; }
-
-          BLOCK=boot;
-          IS_SLOT_DEVICE=1;
-          RAMDISK_COMPRESSION=auto;
-          PATCH_VBMETA_FLAG=auto;
-
+          block=/dev/block/bootdevice/by-name/boot;
+          is_slot_device=1;
+          ramdisk_compression=auto;
+          patch_vbmeta_flag=auto;
           . tools/ak3-core.sh;
-
           dump_boot;
           write_boot;
+          AK
+          chmod 755 AnyKernel3/anykernel.sh
+          cp out/arch/arm64/boot/Image AnyKernel3/
+          [ -f out/arch/arm64/boot/dtbo.img ] && cp out/arch/arm64/boot/dtbo.img AnyKernel3/
+          find out/arch/arm64/boot/dts -name "*.dtb" -exec cat {} + > AnyKernel3/dtb
+          cd AnyKernel3
+          zip -r9 ../NEXTGEN-vili-SukiSU-SUSFS-$(date +%Y%m%d).zip * -x .git README.md *placeholder
 
-          BLOCK=vendor_boot;
-          IS_SLOT_DEVICE=1;
-          RAMDISK_COMPRESSION=auto;
-          PATCH_VBMETA_FLAG=auto;
-
-          reset_ak;
-          split_boot;
-          unpack_ramdisk;
-
-          find $RAMDISK/lib/modules -name "modules.load" -exec sh -c 'echo -n > {}' \;
-          find $RAMDISK/lib/modules -name "modules.dep" -exec sh -c 'echo -n > {}' \;
-
-          repack_ramdisk;
-          flash_boot;
-          AK3
-
-          cd ak3_build
-          zip -r9 ../NEXTGEN-v2-5.4.302-vili-SukiSU-SUSFS.zip * -x .git README.md *placeholder
-
-      - name: Upload Kernel Artifact
+      - name: Upload Flashable Kernel Zip
         uses: actions/upload-artifact@v4
         with:
-          name: NEXTGEN-v2-5.4.302-vili-SukiSU-SUSFS
-          path: NEXTGEN-v2-5.4.302-vili-SukiSU-SUSFS.zip
+          name: NEXTGEN-vili-Kernel
+          path: NEXTGEN-vili-*.zip

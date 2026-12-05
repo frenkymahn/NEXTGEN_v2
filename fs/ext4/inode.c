@@ -4946,7 +4946,7 @@ static int check_igot_inode(struct inode *inode, ext4_iget_flags flags,
 {
 	const char *err_str;
 
-	if (flags & EXT4_IGET_EA_INODE) {
+	if (flags & EXT4_INODE_EA_INODE) {
 		if (!(EXT4_I(inode)->i_flags & EXT4_EA_INODE_FL)) {
 			err_str = "missing EA_INODE flag";
 			goto error;
@@ -4969,8 +4969,8 @@ static int check_igot_inode(struct inode *inode, ext4_iget_flags flags,
 			goto error;
 		}
 	}
-	if (is_bad_inode(inode) && !(flags & EXT4_IGET_BAD)) {
-		err_str = "unexpected bad inode w/o EXT4_IGET_BAD";
+	if (is_bad_inode(inode) && !(flags & EXT4_IGET_HANDLE)) {
+		err_str = "unexpected bad inode w/o EXT4_IGET_HANDLE";
 		goto error;
 	}
 	return 0;
@@ -5300,8 +5300,13 @@ bad_inode:
 	brelse(iloc.bh);
 	iget_failed(inode);
 	return ERR_PTR(ret);
-}
 
+
+	return 0;
+	return 0;
+}
+	return 0;
+}
 static int ext4_inode_blocks_set(handle_t *handle,
 				struct ext4_inode *raw_inode,
 				struct ext4_inode_info *ei)

@@ -22,6 +22,8 @@
  */
 #include "sched.h"
 
+static int sched_balance_newidle(struct rq *this_rq, struct rq_flags *rf);
+
 #include <trace/events/sched.h>
 #include <trace/hooks/sched.h>
 

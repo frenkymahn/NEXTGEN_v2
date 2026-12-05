@@ -1,3 +1,5 @@
+#include <linux/pid.h>
+extern int pidfd_prepare(struct pid *pid, unsigned int flags, struct file **ret);
 // SPDX-License-Identifier: GPL-2.0
 #include <linux/slab.h>
 #include <linux/file.h>

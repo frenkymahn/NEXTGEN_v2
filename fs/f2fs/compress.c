@@ -18,6 +18,9 @@
 #include "f2fs.h"
 #include "node.h"
 #include "segment.h"
+#ifndef LZ4_STREAMHCSIZE
+#define LZ4_STREAMHCSIZE (4 * 1024 * 64 + 32)
+#endif
 #include <trace/events/f2fs.h>
 
 static struct kmem_cache *cic_entry_slab;

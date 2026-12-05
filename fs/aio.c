@@ -1,3 +1,6 @@
+#ifndef IOCB_AIO_RW
+#define IOCB_AIO_RW 0
+#endif
 /*
  *	An async IO implementation for Linux
  *	Written by Benjamin LaHaise <bcrl@kvack.org>

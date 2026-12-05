@@ -1,3 +1,5 @@
+#include <linux/cred.h>
+#include <linux/nmi.h>
 // SPDX-License-Identifier: GPL-2.0-only
 /*
  *  linux/mm/oom_kill.c
@@ -764,7 +766,7 @@ static void mark_oom_victim(struct task_struct *tsk)
 	 */
 	__thaw_task(tsk);
 	atomic_inc(&oom_victims);
-	cred = get_task_cred(tsk);
+	const struct cred *cred = get_task_cred(tsk);
 	trace_mark_victim(tsk, cred->uid.val);
 	put_cred(cred);
 }

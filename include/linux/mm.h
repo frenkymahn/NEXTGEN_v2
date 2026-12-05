@@ -3140,4 +3140,16 @@ static inline int seal_check_write(int seals, struct vm_area_struct *vma)
 }
 
 #endif /* __KERNEL__ */
+
+static inline bool vma_is_shared_maywrite(struct vm_area_struct *vma)
+{
+	return (vma->vm_flags & (VM_SHARED | VM_MAYWRITE)) == (VM_SHARED | VM_MAYWRITE);
+}
+
+
+static inline bool writable_file_mapping(struct vm_area_struct *vma)
+{
+	return vma->vm_file && (vma->vm_flags & VM_SHARED) && (vma->vm_flags & VM_MAYWRITE);
+}
+
 #endif /* _LINUX_MM_H */
