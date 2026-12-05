@@ -547,7 +547,9 @@ enum hid_battery_status {
 struct hid_driver;
 struct hid_ll_driver;
 
-struct hid_device {							/* device report descriptor */
+struct hid_device {
+	struct kref ref;
+	int id;							/* device report descriptor */
 	__u8 *dev_rdesc;
 	unsigned dev_rsize;
 	__u8 *rdesc;
