@@ -1,4 +1,5 @@
-name: Build NEXTGEN_v2 Kernel (vili)
+name: Build NEXTGEN Kernel (Xiaomi 11T Pro - vili)
+
 on:
   push:
     branches: [ main ]
@@ -6,45 +7,61 @@ on:
 
 jobs:
   build:
+    name: Compile NEXTGEN 5.4.302 (HyperOS 1-4 / Android 11-17)
     runs-on: ubuntu-22.04
     steps:
-      - name: Checkout Source
+      - name: Checkout Kernel Source
         uses: actions/checkout@v4
         with:
           submodules: recursive
 
-      - name: Install Dependencies
+      - name: Install Build Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex git libssl-dev python3 python-is-python3 zip unzip wget lz4 zstd device-tree-compiler
+          sudo apt-get install -y bc bison build-essential ccache curl flex git \
+            libssl-dev python3 python-is-python3 zip unzip wget lz4 zstd device-tree-compiler
 
-      - name: Setup Neutron Clang
+      - name: Setup Neutron Clang Toolchain
         run: |
           mkdir -p clang && cd clang
           wget -q https://github.com/Neutron-Toolchains/clang-build-catalogue/releases/download/05012024/neutron-clang-05012024.tar.zst
           tar --use-standard-program=unzstd -xf neutron-clang-05012024.tar.zst
           rm -f neutron-clang-05012024.tar.zst
 
-      - name: Build Kernel (Image, dtb, dtbo.img)
+      - name: Setup CCache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: nextgen-vili-5.4
+
+      - name: Configure & Build Kernel (Image, dtb, dtbo.img)
         run: |
           export PATH="$PWD/clang/bin:$PATH"
           export ARCH=arm64
           export SUBARCH=arm64
+          export USE_CCACHE=1
+
           DEFCONFIG="vendor/lahaina-qgki_defconfig"
           [ -f arch/arm64/configs/vili_defconfig ] && DEFCONFIG="vili_defconfig"
-          make O=out ARCH=arm64 $DEFCONFIG vendor/xiaomi/vili.config nextgen_vili.config 2>/dev/null || make O=out ARCH=arm64 $DEFCONFIG nextgen_vili.config
-          make -j$(nproc --all) O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 \
+
+          if [ -f arch/arm64/configs/vendor/xiaomi/vili.config ]; then
+            make O=out ARCH=arm64 $DEFCONFIG vendor/xiaomi/vili.config nextgen_vili.config
+          else
+            make O=out ARCH=arm64 $DEFCONFIG nextgen_vili.config
+          fi
+
+          make -j$(nproc --all) O=out ARCH=arm64 CC="ccache clang" LLVM=1 LLVM_IAS=1 \
             KCFLAGS="-Wno-incompatible-function-pointer-types -Wno-unused-function -Wno-error=unused-function -Wno-int-conversion -Wno-incompatible-pointer-types" \
             Image dtbs dtbo.img
 
-      - name: Package AnyKernel3 Zip
+      - name: Package AnyKernel3 Flashable Zip
         run: |
           git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
           rm -rf AnyKernel3/.git AnyKernel3/README.md AnyKernel3/modules AnyKernel3/patch AnyKernel3/ramdisk
+
           cat << 'AK' > AnyKernel3/anykernel.sh
           ### AnyKernel3 Ramdisk Mod Script
           properties() { '
-          kernel.string=NEXTGEN Kernel (5.4.302 + SukiSU-Ultra + SUSFS + 5.10 BPF Spoof) for Xiaomi 11T Pro (vili)
+          kernel.string=NEXTGEN Kernel (5.4.302 + SukiSU-Ultra + SUSFS v1.5.5 + A17/HyperOS4 Port Ready) - vili
           do.devicecheck=1
           do.modules=0
           do.systemless=1
@@ -54,23 +71,30 @@ jobs:
           supported.versions=11 - 17
           supported.patchlevels=
           '; }
+
           block=/dev/block/bootdevice/by-name/boot;
           is_slot_device=1;
           ramdisk_compression=auto;
           patch_vbmeta_flag=auto;
+
           . tools/ak3-core.sh;
           dump_boot;
           write_boot;
           AK
+
           chmod 755 AnyKernel3/anykernel.sh
           cp out/arch/arm64/boot/Image AnyKernel3/
           [ -f out/arch/arm64/boot/dtbo.img ] && cp out/arch/arm64/boot/dtbo.img AnyKernel3/
           find out/arch/arm64/boot/dts -name "*.dtb" -exec cat {} + > AnyKernel3/dtb
-          cd AnyKernel3
-          zip -r9 ../NEXTGEN-vili-SukiSU-SUSFS-$(date +%Y%m%d).zip * -x .git README.md *placeholder
 
-      - name: Upload Flashable Kernel Zip
+          ZIP_NAME="NEXTGEN-5.4.302-vili-SukiSU-SUSFS-A17-$(date +%Y%m%d-%H%M).zip"
+          cd AnyKernel3
+          zip -r9 "../$ZIP_NAME" * -x .git README.md *placeholder
+          echo "ZIP_NAME=$ZIP_NAME" >> $GITHUB_ENV
+
+      - name: Upload Flashable Kernel Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NEXTGEN-vili-Kernel
-          path: NEXTGEN-vili-*.zip
+          name: NEXTGEN-vili-Flashable-Zip
+          path: NEXTGEN-5.4.302-vili-*.zip
+          retention-days: 30
