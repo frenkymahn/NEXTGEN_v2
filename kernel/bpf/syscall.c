@@ -1958,8 +1958,9 @@ static int bpf_prog_attach(const union bpf_attr *attr)
 	case BPF_CGROUP_SETSOCKOPT:
 		ptype = BPF_PROG_TYPE_CGROUP_SOCKOPT;
 		break;
+	/* NEXTGEN_A17_BPF */
 	default:
-		return -EINVAL;
+		return -EOPNOTSUPP;
 	}
 
 	prog = bpf_prog_get_type(attr->attach_bpf_fd, ptype);
