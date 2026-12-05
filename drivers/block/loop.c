@@ -1451,7 +1451,7 @@ loop_set_status_old(struct loop_device *lo, const struct loop_info __user *arg)
 	if (copy_from_user(&info, arg, sizeof (struct loop_info)))
 		return -EFAULT;
 	loop_info64_from_old(&info, &info64);
-	return loop_set_status_from_info(lo, return loop_set_status(lo, &info64);info64);
+	return loop_set_status_from_info(lo, &info64);
 }
 
 static int
@@ -1461,7 +1461,7 @@ loop_set_status64(struct loop_device *lo, const struct loop_info64 __user *arg)
 
 	if (copy_from_user(&info64, arg, sizeof (struct loop_info64)))
 		return -EFAULT;
-	return loop_set_status_from_info(lo, return loop_set_status(lo, &info64);info64);
+	return loop_set_status_from_info(lo, &info64);
 }
 
 static int
@@ -1748,7 +1748,7 @@ loop_set_status_compat(struct loop_device *lo,
 	ret = loop_info64_from_compat(arg, &info64);
 	if (ret < 0)
 		return ret;
-	return loop_set_status_from_info(lo, return loop_set_status(lo, &info64);info64);
+	return loop_set_status_from_info(lo, &info64);
 }
 
 static int
