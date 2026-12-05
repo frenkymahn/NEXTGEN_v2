@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    name: Compile NEXTGEN 5.4.302 (HyperOS 1-4 / Android 11-17)
+    name: Compile NEXTGEN 5.4.302 (RedKernel Exact Layout & Sizes)
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout Kernel Source
@@ -21,7 +21,7 @@ jobs:
           sudo apt-get install -y bc bison build-essential ccache curl flex git \
             libssl-dev python3 python-is-python3 zip unzip wget lz4 zstd device-tree-compiler
 
-      - name: Setup AOSP Clang 20.0.0 (LTO + PGO + BOLT)
+      - name: Setup AOSP Clang (clang-r547379 - Exact RedKernel Toolchain)
         run: |
           mkdir -p clang && cd clang
           wget -q https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz
@@ -31,26 +31,51 @@ jobs:
       - name: Setup CCache
         uses: hendrikmuhs/ccache-action@v1.2
         with:
-          key: nextgen-vili-5.4-clang20
+          key: nextgen-vili-5.4-clang20-redexact
 
-      - name: Configure & Build Kernel (Image, dtb, dtbo.img)
+      - name: Configure & Build Kernel (Image & dtbs)
         run: |
           export PATH="$PWD/clang/bin:$PATH"
-          export ARCH=arm64
-          export SUBARCH=arm64
           export USE_CCACHE=1
+          export TARGET_PRODUCT=vili
 
-          make O=out ARCH=arm64 kangaroox-vili_defconfig  nextgen_vili.config
+          BUILD_OPTS=(
+            O=out
+            ARCH=arm64
+            CC="ccache clang"
+            CROSS_COMPILE=aarch64-linux-gnu-
+            LLVM=1
+            LLVM_IAS=1
+            LD=ld.lld
+            AR=llvm-ar
+            NM=llvm-nm
+            OBJCOPY=llvm-objcopy
+            OBJDUMP=llvm-objdump
+            STRIP=llvm-strip
+          )
 
-          make -j$(nproc --all) O=out ARCH=arm64 CC="ccache clang" LLVM=1 LLVM_IAS=1 \
+          # Configure with kangaroox-vili_defconfig + nextgen_vili.config
+          make "${BUILD_OPTS[@]}" kangaroox-vili_defconfig nextgen_vili.config
+
+          # Generate flask.h if missing (same as RedKernel build.sh)
+          if [ ! -f out/security/selinux/flask.h ] && [ -f scripts/selinux/genheaders/genheaders.c ]; then
+            mkdir -p out/security/selinux
+            gcc -Isecurity/selinux/include -Isecurity/selinux -Iinclude/uapi -Iinclude \
+              scripts/selinux/genheaders/genheaders.c -o /tmp/genheaders_vili
+            /tmp/genheaders_vili out/security/selinux/flask.h out/security/selinux/av_permissions.h
+          fi
+
+          # Compile exact targets: Image dtbs
+          make -j$(nproc --all) "${BUILD_OPTS[@]}" \
             KCFLAGS="-Wno-incompatible-function-pointer-types -Wno-unused-function -Wno-error=unused-function -Wno-int-conversion -Wno-incompatible-pointer-types" \
-            Image dtbs dtbo.img
+            Image dtbs
 
-      - name: Package AnyKernel3 Flashable Zip
+      - name: Package AnyKernel3 & Verify Exact MB/KB Sizes
         run: |
           git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
           rm -rf AnyKernel3/.git AnyKernel3/README.md AnyKernel3/modules AnyKernel3/patch AnyKernel3/ramdisk
 
+          # Exact MIUI/HyperOS AnyKernel3 script (split_boot + flash_boot, no ramdisk repack)
           cat << 'AK' > AnyKernel3/anykernel.sh
           ### AnyKernel3 Ramdisk Mod Script
           properties() { '
@@ -71,19 +96,54 @@ jobs:
           patch_vbmeta_flag=auto;
 
           . tools/ak3-core.sh;
-          dump_boot;
-          write_boot;
+          split_boot;
+          flash_boot;
           AK
 
           chmod 755 AnyKernel3/anykernel.sh
-          cp out/arch/arm64/boot/Image AnyKernel3/
-          [ -f out/arch/arm64/boot/dtbo.img ] && cp out/arch/arm64/boot/dtbo.img AnyKernel3/
-          find out/arch/arm64/boot/dts -name "*.dtb" -exec cat {} + > AnyKernel3/dtb
+
+          # 1. Exact Image (~43.38 MB)
+          cp out/arch/arm64/boot/Image AnyKernel3/Image
+
+          # 2. Exact dtbo.img (~376.09 KB) using mkdtboimg.py + vili-sm8350-overlay.dtbo
+          MKDTBO=$(find . -name "mkdtboimg.py" | head -n 1)
+          OVERLAY_DTBO=$(find out/arch/arm64/boot/dts -name "vili-sm8350-overlay.dtbo" | head -n 1)
+          if [ -z "$MKDTBO" ] || [ -z "$OVERLAY_DTBO" ]; then
+            echo "ERROR: mkdtboimg.py or vili-sm8350-overlay.dtbo missing!"
+            exit 1
+          fi
+          python3 "$MKDTBO" create AnyKernel3/dtbo.img --page_size=4096 "$OVERLAY_DTBO"
+
+          # 3. Exact dtb (~4.81 MB) concatenating the 6 lahaina/lahainap variants in exact RedKernel order
+          DTS_DIR="out/arch/arm64/boot/dts/vendor/qcom"
+          [ ! -d "$DTS_DIR" ] && DTS_DIR="out/arch/arm64/boot/dts/qcom"
+          cat \
+            "$DTS_DIR/lahaina.dtb" \
+            "$DTS_DIR/lahaina-v2.dtb" \
+            "$DTS_DIR/lahaina-v2.1.dtb" \
+            "$DTS_DIR/lahainap.dtb" \
+            "$DTS_DIR/lahainap-v2.dtb" \
+            "$DTS_DIR/lahainap-v2.1.dtb" > AnyKernel3/dtb
+
+          # 4. Strict Size Verification Check (Matching RedKernel exact sizes)
+          echo "=== VERIFYING OUTPUT FILE SIZES ==="
+          ls -lh AnyKernel3/Image AnyKernel3/dtb AnyKernel3/dtbo.img
+
+          IMG_SIZE=$(stat -c%s AnyKernel3/Image)
+          DTB_SIZE=$(stat -c%s AnyKernel3/dtb)
+          DTBO_SIZE=$(stat -c%s AnyKernel3/dtbo.img)
+
+          echo "Image bytes: $IMG_SIZE (Target: ~43.38 MB / ~45,487,000 bytes)"
+          echo "DTB bytes:   $DTB_SIZE (Target: ~4.81 MB / ~5,043,000 bytes)"
+          echo "DTBO bytes:  $DTBO_SIZE (Target: ~376.09 KB / ~385,116 bytes)"
+
+          [ "$IMG_SIZE" -lt 38000000 ] && echo "ERROR: Image size too small!" && exit 1
+          [ "$DTB_SIZE" -lt 4500000 ] || [ "$DTB_SIZE" -gt 5500000 ] && echo "ERROR: DTB size mismatch!" && exit 1
+          [ "$DTBO_SIZE" -lt 350000 ] || [ "$DTBO_SIZE" -gt 420000 ] && echo "ERROR: DTBO size mismatch!" && exit 1
 
           ZIP_NAME="NEXTGEN-5.4.302-vili-SukiSU-SUSFS-A17-$(date +%Y%m%d-%H%M).zip"
           cd AnyKernel3
           zip -r9 "../$ZIP_NAME" * -x .git README.md *placeholder
-          echo "ZIP_NAME=$ZIP_NAME" >> $GITHUB_ENV
 
       - name: Upload Flashable Kernel Artifact
         uses: actions/upload-artifact@v4
