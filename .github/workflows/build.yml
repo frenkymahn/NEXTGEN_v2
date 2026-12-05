@@ -21,17 +21,17 @@ jobs:
           sudo apt-get install -y bc bison build-essential ccache curl flex git \
             libssl-dev python3 python-is-python3 zip unzip wget lz4 zstd device-tree-compiler
 
-      - name: Setup Neutron Clang Toolchain
+      - name: Setup AOSP Clang 20.0.0 (LTO + PGO + BOLT)
         run: |
           mkdir -p clang && cd clang
-          wget -q https://github.com/Neutron-Toolchains/clang-build-catalogue/releases/download/05012024/neutron-clang-05012024.tar.zst
-          tar --use-standard-program=unzstd -xf neutron-clang-05012024.tar.zst
-          rm -f neutron-clang-05012024.tar.zst
+          wget -q https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz
+          tar -xzf clang-r547379.tar.gz
+          rm -f clang-r547379.tar.gz
 
       - name: Setup CCache
         uses: hendrikmuhs/ccache-action@v1.2
         with:
-          key: nextgen-vili-5.4
+          key: nextgen-vili-5.4-clang20
 
       - name: Configure & Build Kernel (Image, dtb, dtbo.img)
         run: |
