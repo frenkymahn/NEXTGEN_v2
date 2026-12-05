@@ -1,4 +1,4 @@
-name: Build NEXTGEN v2 Kernel (vili - HyperOS/MIUI)
+name: Build 5.4.302-NEXTGEN (SukiSU-Ultra + SUSFS + HyperOS)
 
 on:
   workflow_dispatch:
@@ -8,7 +8,7 @@ on:
 
 jobs:
   build:
-    name: Build 5.4.302-NEXTGEN (SukiSU-Ultra + SUSFS + BTF)
+    name: Build 5.4.302-NEXTGEN (SukiSU-Ultra + SUSFS)
     runs-on: ubuntu-22.04
 
     steps:
@@ -35,12 +35,7 @@ jobs:
           tar -xzf clang-r547379.tar.gz
           rm -f clang-r547379.tar.gz
 
-      - name: Setup SukiSU-Ultra with Native SUSFS
-        run: |
-          rm -rf KernelSU drivers/kernelsu
-          curl -LSs "https://raw.githubusercontent.com/SukiSU-Ultra/SukiSU-Ultra/main/kernel/setup.sh" | bash -s susfs-main
-
-      - name: Configure Kernel (kangaroox-vili + HyperOS + BTF + eBPF + SukiSU)
+      - name: Configure Kernel (kangaroox-vili + SukiSU-Ultra + SUSFS + BTF)
         run: |
           export PATH="$HOME/clang/bin:$PATH"
           export ARCH=arm64
@@ -64,6 +59,7 @@ jobs:
           CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=y
           CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG=y
           CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
+          CONFIG_KSU_SUSFS_SUS_SU=y
           CONFIG_DEBUG_INFO=y
           CONFIG_DEBUG_INFO_BTF=y
           # CONFIG_DEBUG_INFO_REDUCED is not set
@@ -116,7 +112,9 @@ jobs:
           make O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 \
             kangaroox-vili_defconfig nextgen_vili.config
 
-          # Generate flask.h if needed (exact RED Kernel method)
+          echo "=== VERIFYING KSU & SUSFS IN .CONFIG ==="
+          grep -E "CONFIG_KSU|CONFIG_LOCALVERSION" out/.config
+
           if [ ! -f "out/security/selinux/flask.h" ]; then
             mkdir -p out/security/selinux
             gcc -o /tmp/genheaders scripts/selinux/genheaders/genheaders.c \
@@ -136,31 +134,26 @@ jobs:
             KCFLAGS="-Wno-incompatible-function-pointer-types -Wno-unused-function -Wno-error=unused-function" \
             Image dtbs
 
-      - name: Package AnyKernel3 Zip (RED Kernel HyperOS/MIUI Method)
+      - name: Package AnyKernel3 Zip (HyperOS/MIUI Method)
         run: |
           git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git ak3_build
           rm -rf ak3_build/.git ak3_build/modules ak3_build/patch ak3_build/ramdisk
 
-          # Copy Image
           cp out/arch/arm64/boot/Image ak3_build/Image
 
-          # Build vili dtbo.img (exact RED Kernel command)
           wget -q https://android.googlesource.com/platform/system/libufdt/+archive/refs/heads/main/utils/src.tar.gz -O /tmp/libufdt.tar.gz
           mkdir -p /tmp/libufdt && tar -xzf /tmp/libufdt.tar.gz -C /tmp/libufdt
           python3 /tmp/libufdt/mkdtboimg.py create ak3_build/dtbo.img --page_size=4096 \
             out/arch/arm64/boot/dts/vendor/qcom/vili-sm8350-overlay.dtbo
 
-          # Concatenate all lahaina & lahainap DTBs into Multi-DTB
-          ls -lh out/arch/arm64/boot/dts/vendor/qcom/lahaina*.dtb
           cat out/arch/arm64/boot/dts/vendor/qcom/lahaina*.dtb > ak3_build/dtb
 
-          # Write exact RED Kernel HyperOS/MIUI anykernel.sh (boot split+flash + vendor_boot modules.load wipe)
           cat << 'AK3' > ak3_build/anykernel.sh
           ### AnyKernel3 Ramdisk Mod Script
           ## osm0sis @ xda-developers
 
           properties() { '
-          kernel.string=NEXTGEN v2 Kernel by frenkymahn
+          kernel.string=NEXTGEN v2 5.4.302 Kernel (SukiSU-Ultra + SUSFS) by frenkymahn
           do.devicecheck=1
           do.modules=0
           do.systemless=1
@@ -181,11 +174,9 @@ jobs:
 
           . tools/ak3-core.sh;
 
-          # boot install - MIUI/HyperOS: replace kernel in boot partition
           dump_boot;
           write_boot;
 
-          # vendor_boot - flash our DTB + empty modules.load (fix slow boot)
           BLOCK=vendor_boot;
           IS_SLOT_DEVICE=1;
           RAMDISK_COMPRESSION=auto;
@@ -202,13 +193,11 @@ jobs:
           flash_boot;
           AK3
 
-          echo "=== FINAL PACKAGE CHECK ==="
-          ls -lh ak3_build/Image ak3_build/dtb ak3_build/dtbo.img ak3_build/anykernel.sh
           cd ak3_build
-          zip -r9 ../NEXTGEN-v2-vili-HyperOS-SukiSU-SUSFS.zip * -x .git README.md *placeholder
+          zip -r9 ../NEXTGEN-v2-5.4.302-vili-SukiSU-SUSFS.zip * -x .git README.md *placeholder
 
       - name: Upload Kernel Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NEXTGEN-v2-vili-HyperOS-SukiSU-SUSFS
-          path: NEXTGEN-v2-vili-HyperOS-SukiSU-SUSFS.zip
+          name: NEXTGEN-v2-5.4.302-vili-SukiSU-SUSFS
+          path: NEXTGEN-v2-5.4.302-vili-SukiSU-SUSFS.zip
