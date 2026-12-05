@@ -34,7 +34,7 @@ void ieee802154_xmit_worker(struct work_struct *work)
 	if (res)
 		goto err_tx;
 
-	DEV_STATS_INC(dev, tx_packets);
+	dev->stats.tx_packets++;
 	DEV_STATS_ADD(dev, tx_bytes, skb->len);
 
 	ieee802154_xmit_complete(&local->hw, skb, false);
@@ -86,7 +86,7 @@ ieee802154_tx(struct ieee802154_local *local, struct sk_buff *skb)
 			goto err_tx;
 		}
 
-		DEV_STATS_INC(dev, tx_packets);
+		dev->stats.tx_packets++;
 		DEV_STATS_ADD(dev, tx_bytes, len);
 	} else {
 		local->tx_skb = skb;

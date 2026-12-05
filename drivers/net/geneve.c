@@ -268,8 +268,8 @@ static void geneve_rx(struct geneve_dev *geneve, struct geneve_sock *gs,
 	skb_reset_network_header(skb);
 
 	if (!pskb_inet_may_pull(skb)) {
-		DEV_STATS_INC(geneve->dev, rx_length_errors);
-		DEV_STATS_INC(geneve->dev, rx_errors);
+		geneve->dev->stats.rx_length_errors++;
+		geneve->dev->stats.rx_errors++;
 		goto drop;
 	}
 
