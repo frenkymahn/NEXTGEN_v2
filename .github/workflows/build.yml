@@ -12,32 +12,40 @@ jobs:
     runs-on: ubuntu-22.04
 
     steps:
-      - name: Maximize Build Space
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
-          df -h
-
       - name: Checkout Kernel Source
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
 
-      - name: Install Build Dependencies
+      - name: Install Build Dependencies & Fast Space Cleanup
         run: |
-          sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex git libssl-dev libelf-dev dwarves python2 python3 python-is-python3 unzip wget zip zstd cpio
+          sudo rm -rf /usr/share/dotnet /opt/ghc &
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bc bison build-essential ccache curl flex git libssl-dev libelf-dev dwarves python2 python3 python-is-python3 unzip wget zip zstd cpio
+          wait
+
+      - name: Cache AOSP Clang 20 & ccache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.clang
+            ~/.ccache
+          key: clang-r547379-ccache-${{ github.sha }}
+          restore-keys: |
+            clang-r547379-ccache-
 
       - name: Setup AOSP Clang 20 (r547379)
         run: |
-          mkdir -p $HOME/clang
-          cd $HOME/clang
-          wget -q https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz
-          tar -xzf clang-r547379.tar.gz
-          rm -f clang-r547379.tar.gz
+          if [ ! -f "$HOME/.clang/bin/clang" ]; then
+            mkdir -p $HOME/.clang
+            wget -q https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz -O /tmp/clang.tar.gz
+            tar -xzf /tmp/clang.tar.gz -C $HOME/.clang
+            rm -f /tmp/clang.tar.gz
+          fi
 
       - name: Configure Kernel (kangaroox-vili + SukiSU-Ultra + SUSFS + BTF)
         run: |
-          export PATH="$HOME/clang/bin:$PATH"
+          export PATH="$HOME/.clang/bin:$PATH"
           export ARCH=arm64
           export SUBARCH=arm64
 
@@ -122,13 +130,16 @@ jobs:
             [ -x /tmp/genheaders ] && /tmp/genheaders out/security/selinux/flask.h out/security/selinux/av_permissions.h || true
           fi
 
-      - name: Compile Kernel Image & DTBs
+      - name: Compile Kernel Image & DTBs (Fast ccache)
         run: |
-          export PATH="$HOME/clang/bin:$PATH"
+          export PATH="$HOME/.clang/bin:$PATH"
+          export CCACHE_DIR="$HOME/.ccache"
+          export USE_CCACHE=1
+          ccache -M 2G
           export KBUILD_BUILD_USER="frenkymahn"
           export KBUILD_BUILD_HOST="NEXTGEN"
           make -j$(nproc --all) O=out ARCH=arm64 \
-            CC=clang CROSS_COMPILE=aarch64-linux-gnu- \
+            CC="ccache clang" CROSS_COMPILE=aarch64-linux-gnu- \
             LLVM=1 LLVM_IAS=1 LD=ld.lld AR=llvm-ar NM=llvm-nm \
             OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip \
             KCFLAGS="-Wno-incompatible-function-pointer-types -Wno-unused-function -Wno-error=unused-function" \
