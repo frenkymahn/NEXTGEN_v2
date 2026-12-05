@@ -72,6 +72,7 @@ struct usbnet {
 	struct work_struct	kevent;
 	unsigned long		flags;
 #		define EVENT_TX_HALT	0
+#	define EVENT_LINK_CARRIER_ON	14
 #		define EVENT_RX_HALT	1
 #		define EVENT_RX_MEMORY	2
 #		define EVENT_STS_SPLIT	3
