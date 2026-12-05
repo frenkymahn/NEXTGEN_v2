@@ -40,14 +40,7 @@ jobs:
           export SUBARCH=arm64
           export USE_CCACHE=1
 
-          DEFCONFIG="vendor/lahaina-qgki_defconfig"
-          [ -f arch/arm64/configs/vili_defconfig ] && DEFCONFIG="vili_defconfig"
-
-          if [ -f arch/arm64/configs/vendor/xiaomi/vili.config ]; then
-            make O=out ARCH=arm64 $DEFCONFIG vendor/xiaomi/vili.config nextgen_vili.config
-          else
-            make O=out ARCH=arm64 $DEFCONFIG nextgen_vili.config
-          fi
+          make O=out ARCH=arm64 kangaroox-vili_defconfig  nextgen_vili.config
 
           make -j$(nproc --all) O=out ARCH=arm64 CC="ccache clang" LLVM=1 LLVM_IAS=1 \
             KCFLAGS="-Wno-incompatible-function-pointer-types -Wno-unused-function -Wno-error=unused-function -Wno-int-conversion -Wno-incompatible-pointer-types" \
