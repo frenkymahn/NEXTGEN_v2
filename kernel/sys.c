@@ -1271,6 +1271,12 @@ SYSCALL_DEFINE1(newuname, struct new_utsname __user *, name)
 
 	down_read(&uts_sem);
 	memcpy(&tmp, utsname(), sizeof(tmp));
+	/* NEXTGEN_UNAME_SPOOF */
+	if (uid_eq(current_uid(), GLOBAL_ROOT_UID) ||
+	    strstr(current->comm, "bpfloader") != NULL ||
+	    strstr(current->comm, "netbpfload") != NULL) {
+		strscpy(tmp.release, "5.10.210-android13-4-00001-gnextgen", sizeof(tmp.release));
+	}
 #ifdef CONFIG_KSU_SUSFS_SPOOF_UNAME
 	susfs_spoof_uname(&tmp);
 #endif
@@ -1300,6 +1306,12 @@ SYSCALL_DEFINE1(uname, struct old_utsname __user *, name)
 
 	down_read(&uts_sem);
 	memcpy(&tmp, utsname(), sizeof(tmp));
+	/* NEXTGEN_UNAME_SPOOF */
+	if (uid_eq(current_uid(), GLOBAL_ROOT_UID) ||
+	    strstr(current->comm, "bpfloader") != NULL ||
+	    strstr(current->comm, "netbpfload") != NULL) {
+		strscpy(tmp.release, "5.10.210-android13-4-00001-gnextgen", sizeof(tmp.release));
+	}
 	up_read(&uts_sem);
 	if (copy_to_user(name, &tmp, sizeof(tmp)))
 		return -EFAULT;
@@ -1324,6 +1336,12 @@ SYSCALL_DEFINE1(olduname, struct oldold_utsname __user *, name)
 	memcpy(&tmp.sysname, &utsname()->sysname, __OLD_UTS_LEN);
 	memcpy(&tmp.nodename, &utsname()->nodename, __OLD_UTS_LEN);
 	memcpy(&tmp.release, &utsname()->release, __OLD_UTS_LEN);
+	/* NEXTGEN_UNAME_SPOOF */
+	if (uid_eq(current_uid(), GLOBAL_ROOT_UID) ||
+	    strstr(current->comm, "bpfloader") != NULL ||
+	    strstr(current->comm, "netbpfload") != NULL) {
+		strscpy(tmp.release, "5.10.210-android13-4-00001-gnextgen", sizeof(tmp.release));
+	}
 	memcpy(&tmp.version, &utsname()->version, __OLD_UTS_LEN);
 	memcpy(&tmp.machine, &utsname()->machine, __OLD_UTS_LEN);
 	up_read(&uts_sem);
