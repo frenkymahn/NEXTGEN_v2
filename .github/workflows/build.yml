@@ -75,32 +75,51 @@ jobs:
           git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
           rm -rf AnyKernel3/.git AnyKernel3/README.md AnyKernel3/modules AnyKernel3/patch AnyKernel3/ramdisk
 
-          # Exact MIUI/HyperOS AnyKernel3 script (split_boot + flash_boot, no ramdisk repack)
-          cat << 'AK' > AnyKernel3/anykernel.sh
-          ### AnyKernel3 Ramdisk Mod Script
-          properties() { '
-          kernel.string=NEXTGEN Kernel (5.4.302 + SukiSU-Ultra + SUSFS v1.5.5 + A17/HyperOS4 Port Ready) - vili
-          do.devicecheck=1
-          do.modules=0
-          do.systemless=1
-          do.cleanup=1
-          do.cleanuponabort=0
-          device.name1=vili
-          supported.versions=11 - 17
-          supported.patchlevels=
-          '; }
+          # Exact RED-style MIUI/HyperOS AnyKernel3 script (boot Image + vendor_boot dtb & empty modules.load)
+        cat << 'AK' > AnyKernel3/anykernel.sh
+### AnyKernel3 Ramdisk Mod Script
+properties() { '
+kernel.string=NEXTGEN Kernel (5.4.302 + SukiSU-Ultra + SUSFS + A17/HyperOS4 Port Ready) - vili
+do.devicecheck=1
+do.modules=0
+do.systemless=1
+do.cleanup=1
+do.cleanuponabort=0
+device.name1=Xiaomi 11T Pro
+device.name2=lahaina
+device.name3=vili
+supported.versions=11.0-17.0
+supported.patchlevels=
+supported.vendorpatchlevels=
+'; }
 
-          block=/dev/block/bootdevice/by-name/boot;
-          is_slot_device=1;
-          ramdisk_compression=auto;
-          patch_vbmeta_flag=auto;
+BLOCK=boot;
+IS_SLOT_DEVICE=1;
+RAMDISK_COMPRESSION=auto;
+PATCH_VBMETA_FLAG=auto;
 
-          . tools/ak3-core.sh;
-          split_boot;
-          flash_boot;
-          AK
+. tools/ak3-core.sh && passthrough;
 
-          chmod 755 AnyKernel3/anykernel.sh
+dump_boot;
+write_boot;
+
+BLOCK=vendor_boot;
+IS_SLOT_DEVICE=1;
+RAMDISK_COMPRESSION=auto;
+PATCH_VBMETA_FLAG=auto;
+
+reset_ak;
+split_boot;
+unpack_ramdisk;
+
+find $RAMDISK/lib/modules -name "modules.load" -exec sh -c 'echo -n > {}' \;
+find $RAMDISK/lib/modules -name "modules.dep" -exec sh -c 'echo -n > {}' \;
+
+repack_ramdisk;
+flash_boot;
+AK
+
+        chmod 755 AnyKernel3/anykernel.sh
 
           # 1. Exact Image (~43.38 MB)
           cp out/arch/arm64/boot/Image AnyKernel3/Image
@@ -114,9 +133,9 @@ jobs:
           fi
           python3 "$MKDTBO" create AnyKernel3/dtbo.img --page_size=4096 "$OVERLAY_DTBO"
 
-          # 3. Exact dtb concatenating compiled lahaina.dtb, lahaina-v2.dtb, lahaina-v2.1.dtb
+          # 3. Exact dtb concatenating compiled lahaina.dtb, lahaina-v2.dtb, lahaina-v2.1.dtb, lahainap.dtb, lahainap-v2.dtb, lahainap-v2.1.dtb
           DTB_INPUTS=()
-          for f in lahaina.dtb lahaina-v2.dtb lahaina-v2.1.dtb; do
+          for f in lahaina.dtb lahaina-v2.dtb lahaina-v2.1.dtb lahainap.dtb lahainap-v2.dtb lahainap-v2.1.dtb; do
             FOUND_DTB=$(find out/arch/arm64/boot/dts -name "$f" | head -n 1)
             [ -n "$FOUND_DTB" ] && DTB_INPUTS+=("$FOUND_DTB")
           done
