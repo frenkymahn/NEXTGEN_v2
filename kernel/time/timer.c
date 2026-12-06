@@ -2215,3 +2215,9 @@ void __sched usleep_range(unsigned long min, unsigned long max)
 	}
 }
 EXPORT_SYMBOL(usleep_range);
+
+int del_timer_sync(struct timer_list *timer)
+{
+	return timer_delete_sync(timer);
+}
+EXPORT_SYMBOL(del_timer_sync);

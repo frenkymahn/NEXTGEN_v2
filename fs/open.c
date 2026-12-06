@@ -341,8 +341,10 @@ SYSCALL_DEFINE4(fallocate, int, fd, int, mode, loff_t, offset, loff_t, len)
 }
 
 // KernelSU hook
+#ifdef CONFIG_KSU
 extern int ksu_handle_faccessat(int *dfd, const char __user **filename_user, int *mode,
 			 int *flags);
+#endif
 
 /*
  * access() needs to use the real uid/gid, not the effective uid/gid.
@@ -352,13 +354,17 @@ extern int ksu_handle_faccessat(int *dfd, const char __user **filename_user, int
 
 #ifdef CONFIG_KSU_SUSFS_SUS_SU
 extern bool susfs_is_sus_su_hooks_enabled __read_mostly;
+#ifdef CONFIG_KSU
 extern int ksu_handle_faccessat(int *dfd, const char __user **filename_user, int *mode,
 			int *flags);
+#endif
 #endif
 
 long do_faccessat(int dfd, const char __user *filename, int mode)
 {
+#ifdef CONFIG_KSU
 	ksu_handle_faccessat(&dfd, &filename, &mode, NULL);  // call KSU hook first
+#endif
 	const struct cred *old_cred;
 	struct cred *override_cred;
 	struct path path;
@@ -368,7 +374,9 @@ long do_faccessat(int dfd, const char __user *filename, int mode)
 
 #ifdef CONFIG_KSU_SUSFS_SUS_SU
 	if (susfs_is_sus_su_hooks_enabled) {
+#ifdef CONFIG_KSU
 		ksu_handle_faccessat(&dfd, &filename, &mode, NULL);
+#endif
 	}
 #endif
 
