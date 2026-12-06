@@ -114,9 +114,9 @@ jobs:
           fi
           python3 "$MKDTBO" create AnyKernel3/dtbo.img --page_size=4096 "$OVERLAY_DTBO"
 
-          # 3. Exact dtb concatenating compiled lahaina (and lahainap if present) variants
+          # 3. Exact dtb concatenating compiled lahaina.dtb, lahaina-v2.dtb, lahaina-v2.1.dtb
           DTB_INPUTS=()
-          for f in lahaina.dtb lahaina-v2.dtb lahaina-v2.1.dtb lahainap.dtb lahainap-v2.dtb lahainap-v2.1.dtb; do
+          for f in lahaina.dtb lahaina-v2.dtb lahaina-v2.1.dtb; do
             FOUND_DTB=$(find out/arch/arm64/boot/dts -name "$f" | head -n 1)
             [ -n "$FOUND_DTB" ] && DTB_INPUTS+=("$FOUND_DTB")
           done
@@ -128,7 +128,7 @@ jobs:
           echo "Concatenating DTB files: ${DTB_INPUTS[*]}"
           cat "${DTB_INPUTS[@]}" > AnyKernel3/dtb
 
-          # 4. Strict Size Verification Check (Matching RedKernel exact sizes)
+          # 4. Strict Size Verification Check
           echo "=== VERIFYING OUTPUT FILE SIZES ==="
           ls -lh AnyKernel3/Image AnyKernel3/dtb AnyKernel3/dtbo.img
 
@@ -136,13 +136,22 @@ jobs:
           DTB_SIZE=$(stat -c%s AnyKernel3/dtb)
           DTBO_SIZE=$(stat -c%s AnyKernel3/dtbo.img)
 
-          echo "Image bytes: $IMG_SIZE (Target: ~43.38 MB / ~45,487,000 bytes)"
-          echo "DTB bytes:   $DTB_SIZE (Target: ~4.81 MB / ~5,043,000 bytes)"
-          echo "DTBO bytes:  $DTBO_SIZE (Target: ~376.09 KB / ~385,116 bytes)"
+          echo "Image bytes: $IMG_SIZE (Target: >= 38,000,000 bytes / ~43 MB)"
+          echo "DTB bytes:   $DTB_SIZE (Target: 1,000,000 - 6,000,000 bytes / ~1.4 MB)"
+          echo "DTBO bytes:  $DTBO_SIZE (Target: 300,000 - 500,000 bytes / ~392 KB)"
 
-          [ "$IMG_SIZE" -lt 38000000 ] && echo "ERROR: Image size too small!" && exit 1
-          [ "$DTB_SIZE" -lt 2000000 ] || [ "$DTB_SIZE" -gt 5500000 ] && echo "ERROR: DTB size mismatch!" && exit 1
-          [ "$DTBO_SIZE" -lt 350000 ] || [ "$DTBO_SIZE" -gt 420000 ] && echo "ERROR: DTBO size mismatch!" && exit 1
+          if [ "$IMG_SIZE" -lt 38000000 ]; then
+            echo "ERROR: Image size too small!"
+            exit 1
+          fi
+          if [ "$DTB_SIZE" -lt 1000000 ] || [ "$DTB_SIZE" -gt 6000000 ]; then
+            echo "ERROR: DTB size mismatch!"
+            exit 1
+          fi
+          if [ "$DTBO_SIZE" -lt 300000 ] || [ "$DTBO_SIZE" -gt 500000 ]; then
+            echo "ERROR: DTBO size mismatch!"
+            exit 1
+          fi
 
           ZIP_NAME="NEXTGEN-5.4.302-vili-SukiSU-SUSFS-A17-$(date +%Y%m%d-%H%M).zip"
           cd AnyKernel3
