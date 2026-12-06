@@ -36,6 +36,9 @@
  **************************************/
 #include <linux/lz4.h>
 #include "lz4defs.h"
+#ifndef MAX_DISTANCE
+#define MAX_DISTANCE 65535
+#endif
 #include <linux/module.h>
 #include <linux/kernel.h>
 #include <linux/string.h> /* memset */
@@ -293,7 +296,7 @@ static FORCE_INLINE int LZ4HC_encodeSequence(
 		*token = (BYTE)(length<<ML_BITS);
 
 	/* Copy Literals */
-	LZ4_wildCopy(*op, *anchor, (*op) + length);
+	LZ4_wildCopy8(*op, *anchor, (*op) + length);
 	*op += length;
 
 	/* Encode Offset */

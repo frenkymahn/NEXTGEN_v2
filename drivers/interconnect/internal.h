@@ -19,6 +19,7 @@
  * @peak_bw: an integer describing the peak bandwidth in kBps
  */
 struct icc_req {
+	bool enabled;
 	struct hlist_node req_node;
 	struct icc_node *node;
 	struct device *dev;
