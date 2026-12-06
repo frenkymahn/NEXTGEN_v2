@@ -55,7 +55,7 @@ jobs:
           )
 
           # Configure with kangaroox-vili_defconfig + nextgen_vili.config
-          make "${BUILD_OPTS[@]}" kangaroox-vili_defconfig nextgen_vili.config
+          make "${BUILD_OPTS[@]}" kangaroox-vili_defconfig
 
           # Generate flask.h if missing (same as RedKernel build.sh)
           if [ ! -f out/security/selinux/flask.h ] && [ -f scripts/selinux/genheaders/genheaders.c ]; then
