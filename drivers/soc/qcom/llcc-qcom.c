@@ -532,7 +532,8 @@ MODULE_DESCRIPTION("QCOM sdm845 LLCC driver");
 MODULE_LICENSE("GPL v2");
 
 int qcom_llcc_tcm_probe(struct platform_device *pdev,
-			const struct llcc_slice_config *table, size_t size)
+			const struct llcc_slice_config *table, size_t size,
+			struct device_node *node)
 {
 	return -ENODEV;
 }
