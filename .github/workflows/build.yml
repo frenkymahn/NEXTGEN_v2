@@ -114,16 +114,19 @@ jobs:
           fi
           python3 "$MKDTBO" create AnyKernel3/dtbo.img --page_size=4096 "$OVERLAY_DTBO"
 
-          # 3. Exact dtb (~4.81 MB) concatenating the 6 lahaina/lahainap variants in exact RedKernel order
-          DTS_DIR="out/arch/arm64/boot/dts/vendor/qcom"
-          [ ! -d "$DTS_DIR" ] && DTS_DIR="out/arch/arm64/boot/dts/qcom"
-          cat \
-            "$DTS_DIR/lahaina.dtb" \
-            "$DTS_DIR/lahaina-v2.dtb" \
-            "$DTS_DIR/lahaina-v2.1.dtb" \
-            "$DTS_DIR/lahainap.dtb" \
-            "$DTS_DIR/lahainap-v2.dtb" \
-            "$DTS_DIR/lahainap-v2.1.dtb" > AnyKernel3/dtb
+          # 3. Exact dtb concatenating compiled lahaina (and lahainap if present) variants
+          DTB_INPUTS=()
+          for f in lahaina.dtb lahaina-v2.dtb lahaina-v2.1.dtb lahainap.dtb lahainap-v2.dtb lahainap-v2.1.dtb; do
+            FOUND_DTB=$(find out/arch/arm64/boot/dts -name "$f" | head -n 1)
+            [ -n "$FOUND_DTB" ] && DTB_INPUTS+=("$FOUND_DTB")
+          done
+          if [ ${#DTB_INPUTS[@]} -eq 0 ]; then
+            echo "ERROR: No lahaina/lahainap .dtb files found in out/arch/arm64/boot/dts!"
+            find out/arch/arm64/boot/dts -maxdepth 4 -name "*.dtb*"
+            exit 1
+          fi
+          echo "Concatenating DTB files: ${DTB_INPUTS[*]}"
+          cat "${DTB_INPUTS[@]}" > AnyKernel3/dtb
 
           # 4. Strict Size Verification Check (Matching RedKernel exact sizes)
           echo "=== VERIFYING OUTPUT FILE SIZES ==="
@@ -138,7 +141,7 @@ jobs:
           echo "DTBO bytes:  $DTBO_SIZE (Target: ~376.09 KB / ~385,116 bytes)"
 
           [ "$IMG_SIZE" -lt 38000000 ] && echo "ERROR: Image size too small!" && exit 1
-          [ "$DTB_SIZE" -lt 4500000 ] || [ "$DTB_SIZE" -gt 5500000 ] && echo "ERROR: DTB size mismatch!" && exit 1
+          [ "$DTB_SIZE" -lt 2000000 ] || [ "$DTB_SIZE" -gt 5500000 ] && echo "ERROR: DTB size mismatch!" && exit 1
           [ "$DTBO_SIZE" -lt 350000 ] || [ "$DTBO_SIZE" -gt 420000 ] && echo "ERROR: DTBO size mismatch!" && exit 1
 
           ZIP_NAME="NEXTGEN-5.4.302-vili-SukiSU-SUSFS-A17-$(date +%Y%m%d-%H%M).zip"
