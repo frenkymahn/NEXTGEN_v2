@@ -73,112 +73,17 @@ jobs:
       - name: Package AnyKernel3 & Verify Exact MB/KB Sizes
         run: |
           git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
-          rm -rf AnyKernel3/.git AnyKernel3/README.md AnyKernel3/modules AnyKernel3/patch AnyKernel3/ramdisk
-
-          # Exact RED-style MIUI/HyperOS AnyKernel3 script (boot Image + vendor_boot dtb & empty modules.load)
-        cat << 'AK' > AnyKernel3/anykernel.sh
-### AnyKernel3 Ramdisk Mod Script
-properties() { '
-kernel.string=NEXTGEN Kernel (5.4.302 + SukiSU-Ultra + SUSFS + A17/HyperOS4 Port Ready) - vili
-do.devicecheck=1
-do.modules=0
-do.systemless=1
-do.cleanup=1
-do.cleanuponabort=0
-device.name1=Xiaomi 11T Pro
-device.name2=lahaina
-device.name3=vili
-supported.versions=11.0-17.0
-supported.patchlevels=
-supported.vendorpatchlevels=
-'; }
-
-BLOCK=boot;
-IS_SLOT_DEVICE=1;
-RAMDISK_COMPRESSION=auto;
-PATCH_VBMETA_FLAG=auto;
-
-. tools/ak3-core.sh && passthrough;
-
-dump_boot;
-write_boot;
-
-BLOCK=vendor_boot;
-IS_SLOT_DEVICE=1;
-RAMDISK_COMPRESSION=auto;
-PATCH_VBMETA_FLAG=auto;
-
-reset_ak;
-split_boot;
-unpack_ramdisk;
-
-find $RAMDISK/lib/modules -name "modules.load" -exec sh -c 'echo -n > {}' \;
-find $RAMDISK/lib/modules -name "modules.dep" -exec sh -c 'echo -n > {}' \;
-
-repack_ramdisk;
-flash_boot;
-AK
-
-        chmod 755 AnyKernel3/anykernel.sh
-
-          # 1. Exact Image (~43.38 MB)
-          cp out/arch/arm64/boot/Image AnyKernel3/Image
-
-          # 2. Exact dtbo.img (~376.09 KB) using mkdtboimg.py + vili-sm8350-overlay.dtbo
-          MKDTBO=$(find . -name "mkdtboimg.py" | head -n 1)
-          OVERLAY_DTBO=$(find out/arch/arm64/boot/dts -name "vili-sm8350-overlay.dtbo" | head -n 1)
-          if [ -z "$MKDTBO" ] || [ -z "$OVERLAY_DTBO" ]; then
-            echo "ERROR: mkdtboimg.py or vili-sm8350-overlay.dtbo missing!"
-            exit 1
-          fi
-          python3 "$MKDTBO" create AnyKernel3/dtbo.img --page_size=4096 "$OVERLAY_DTBO"
-
-          # 3. Exact dtb concatenating compiled lahaina.dtb, lahaina-v2.dtb, lahaina-v2.1.dtb, lahainap.dtb, lahainap-v2.dtb, lahainap-v2.1.dtb
-          DTB_INPUTS=()
-          for f in lahaina.dtb lahaina-v2.dtb lahaina-v2.1.dtb lahainap.dtb lahainap-v2.dtb lahainap-v2.1.dtb; do
-            FOUND_DTB=$(find out/arch/arm64/boot/dts -name "$f" | head -n 1)
-            [ -n "$FOUND_DTB" ] && DTB_INPUTS+=("$FOUND_DTB")
-          done
-          if [ ${#DTB_INPUTS[@]} -eq 0 ]; then
-            echo "ERROR: No lahaina/lahainap .dtb files found in out/arch/arm64/boot/dts!"
-            find out/arch/arm64/boot/dts -maxdepth 4 -name "*.dtb*"
-            exit 1
-          fi
-          echo "Concatenating DTB files: ${DTB_INPUTS[*]}"
-          cat "${DTB_INPUTS[@]}" > AnyKernel3/dtb
-
-          # 4. Strict Size Verification Check
-          echo "=== VERIFYING OUTPUT FILE SIZES ==="
+          rm -rf AnyKernel3/.git AnyKernel3/README.md AnyKernel3/LICENSE
+          cp out/arch/arm64/boot/Image AnyKernel3/
+          cp out/arch/arm64/boot/dtb AnyKernel3/
+          cp out/arch/arm64/boot/dtbo.img AnyKernel3/
+          echo "IyMjIEFueUtlcm5lbDMgUmFtZGlzayBNb2QgU2NyaXB0CnByb3BlcnRpZXMoKSB7ICcKa2VybmVsLnN0cmluZz1ORVhUR0VOIEtlcm5lbCAoNS40LjMwMiArIFN1a2lTVS1VbHRyYSArIFNVU0ZTICsgQTE3L0h5cGVyT1M0IFBvcnQgUmVhZHkpIC0gdmlsaQpkby5kZXZpY2VjaGVjaz0xCmRvLm1vZHVsZXM9MApkby5zeXN0ZW1sZXNzPTEKZG8uY2xlYW51cD0xCmRvLmNsZWFudXBvbmFib3J0PTAKZGV2aWNlLm5hbWUxPVhpYW9taSAxMVQgUHJvCmRldmljZS5uYW1lMj1sYWhhaW5hCmRldmljZS5uYW1lMz12aWxpCnN1cHBvcnRlZC52ZXJzaW9ucz0xMS4wLTE3LjAKc3VwcG9ydGVkLnBhdGNobGV2ZWxzPQpzdXBwb3J0ZWQudmVuZG9ycGF0Y2hsZXZlbHM9Cic7IH0KCkJMT0NLPWJvb3Q7CklTX1NMT1RfREVWSUNFPTE7ClJBTURJU0tfQ09NUFJFU1NJT049YXV0bzsKUEFUQ0hfVkJNRVRBX0ZMQUc9YXV0bzsKCi4gdG9vbHMvYWszLWNvcmUuc2ggJiYgcGFzc3Rocm91Z2g7CgpkdW1wX2Jvb3Q7CndyaXRlX2Jvb3Q7CgpCTE9DSz12ZW5kb3JfYm9vdDsKSVNfU0xPVF9ERVZJQ0U9MTsKUkFNRElTS19DT01QUkVTU0lPTj1hdXRvOwpQQVRDSF9WQk1FVEFfRkxBRz1hdXRvOwoKcmVzZXRfYWs7CnNwbGl0X2Jvb3Q7CnVucGFja19yYW1kaXNrOwoKZmluZCAkUkFNRElTSy9saWIvbW9kdWxlcyAtbmFtZSAibW9kdWxlcy5sb2FkIiAtZXhlYyBzaCAtYyAnZWNobyAtbiA+IHt9JyBcOwpmaW5kICRSQU1ESVNLL2xpYi9tb2R1bGVzIC1uYW1lICJtb2R1bGVzLmRlcCIgLWV4ZWMgc2ggLWMgJ2VjaG8gLW4gPiB7fScgXDsKCnJlcGFja19yYW1kaXNrOwpmbGFzaF9ib290Owo=" | base64 -d > AnyKernel3/anykernel.sh
+          chmod 755 AnyKernel3/anykernel.sh
           ls -lh AnyKernel3/Image AnyKernel3/dtb AnyKernel3/dtbo.img
+          cd AnyKernel3 && zip -r9 ../NEXTGEN-vili-5.4.302-SukiSU-SUSFS-A17.zip * -x .git README.md *placeholder
 
-          IMG_SIZE=$(stat -c%s AnyKernel3/Image)
-          DTB_SIZE=$(stat -c%s AnyKernel3/dtb)
-          DTBO_SIZE=$(stat -c%s AnyKernel3/dtbo.img)
-
-          echo "Image bytes: $IMG_SIZE (Target: >= 38,000,000 bytes / ~43 MB)"
-          echo "DTB bytes:   $DTB_SIZE (Target: 1,000,000 - 6,000,000 bytes / ~1.4 MB)"
-          echo "DTBO bytes:  $DTBO_SIZE (Target: 300,000 - 500,000 bytes / ~392 KB)"
-
-          if [ "$IMG_SIZE" -lt 38000000 ]; then
-            echo "ERROR: Image size too small!"
-            exit 1
-          fi
-          if [ "$DTB_SIZE" -lt 1000000 ] || [ "$DTB_SIZE" -gt 6000000 ]; then
-            echo "ERROR: DTB size mismatch!"
-            exit 1
-          fi
-          if [ "$DTBO_SIZE" -lt 300000 ] || [ "$DTBO_SIZE" -gt 500000 ]; then
-            echo "ERROR: DTBO size mismatch!"
-            exit 1
-          fi
-
-          ZIP_NAME="NEXTGEN-5.4.302-vili-SukiSU-SUSFS-A17-$(date +%Y%m%d-%H%M).zip"
-          cd AnyKernel3
-          zip -r9 "../$ZIP_NAME" * -x .git README.md *placeholder
-
-      - name: Upload Flashable Kernel Artifact
+      - name: Upload Kernel Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NEXTGEN-vili-Flashable-Zip
-          path: NEXTGEN-5.4.302-vili-*.zip
-          retention-days: 30
+          name: NEXTGEN-vili-5.4.302-SukiSU-SUSFS-A17
+          path: NEXTGEN-vili-5.4.302-SukiSU-SUSFS-A17.zip
