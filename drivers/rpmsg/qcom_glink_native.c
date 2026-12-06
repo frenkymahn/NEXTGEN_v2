@@ -27,7 +27,25 @@
 #include <soc/qcom/subsystem_notif.h>
 
 #include "rpmsg_internal.h"
-#include "qcom_glink_native.h"
+
+enum {
+GLINK_CMD_VERSION = 0,
+GLINK_CMD_VERSION_ACK,
+GLINK_CMD_OPEN,
+GLINK_CMD_CLOSE,
+GLINK_CMD_OPEN_ACK,
+GLINK_CMD_INTENT,
+GLINK_CMD_RX_DONE,
+GLINK_CMD_RX_INTENT_REQ,
+GLINK_CMD_RX_INTENT_REQ_ACK,
+GLINK_CMD_TX_DATA,
+GLINK_CMD_CLOSE_ACK,
+GLINK_CMD_TX_DATA_CONT,
+GLINK_CMD_READ_NOTIF,
+GLINK_CMD_RX_DONE_W_REUSE,
+GLINK_CMD_SIGNALS,
+};
+
 
 #define GLINK_LOG_PAGE_CNT 2
 #define GLINK_INFO(ctxt, x, ...)					  \
@@ -130,6 +148,19 @@ struct glink_core_rx_intent {
  * @sent_read_notify: flag to check cmd sent or not
  * @ilc:	ipc logging context reference
  */
+
+struct qcom_glink_pipe {
+size_t length;
+size_t (*avail)(struct qcom_glink_pipe *glink_pipe);
+void (*peak)(struct qcom_glink_pipe *glink_pipe, void *data,
+     unsigned int offset, size_t count);
+void (*advance)(struct qcom_glink_pipe *glink_pipe, size_t count);
+void (*write)(struct qcom_glink_pipe *glink_pipe,
+      const void *hdr, size_t hlen,
+      const void *data, size_t dlen);
+void (*reset)(struct qcom_glink_pipe *glink_pipe);
+};
+
 struct qcom_glink {
 	struct device *dev;
 

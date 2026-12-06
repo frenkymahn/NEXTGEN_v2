@@ -72,6 +72,7 @@ static struct llcc_slice_config lahaina_data[] =  {
 	SCT_ENTRY(LLCC_CPUHWT,   5, 512, 1, 1, 0xFFF, 0x0, 0, 0, 0, 0, 0, 1),
 };
 
+extern int qcom_llcc_probe(struct platform_device *pdev, const struct llcc_slice_config *table, u32 sz);
 static int lahaina_qcom_llcc_probe(struct platform_device *pdev)
 {
 	return qcom_llcc_probe(pdev, lahaina_data,
